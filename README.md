@@ -1,6 +1,6 @@
-# *Suillus veraēvensoniana* sp. nov. phylogenomics
+# *Suillus veraevensoniae* sp. nov. phylogenomics
 
-Code used for the formal description of *Suillus veraēvensoniana*, a new
+Code used for the formal description of *Suillus veraevensoniae*, a new
 ectomycorrhizal species from the Southern Rocky Mountains, Colorado, USA. Here we use a draft genome, sequenced through a International
 *Suillus* Consortium collaboration with the Joint Genome Institute, to place it within a
 genome-scale phylogeny.
