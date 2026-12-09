@@ -1,0 +1,63 @@
+# =====================================================================
+#  LML project config file
+#  Edit section 1 for each new project; change others only if needed.
+#  Read by bash scripts or `source config.txt`, so:
+#  no spaces around "=", and quote any value that contains spaces.
+# =====================================================================
+
+# ---- 1. Project ------------------------------------------------------
+PROJECT=S_veraevensoniana                  # short name, no spaces
+SPECIES_LIST=lists/genomes.txt     # genome IDs, one per line (e.g. Suigr1); path inside PROJECT_DIR
+
+# ---- 2. Locations ----------------------------------------------------
+LAB_HOME=/global/home/groups/fc_lofgrenlab1
+PROJECT_DIR=/global/home/users/$USER/$PROJECT    # scripts, lists, key outputs; git repo
+WORK_DIR=/global/scratch/users/$USER/$PROJECT    # where your jobs run; temporary files
+RESULTS_DIR=$PROJECT_DIR/results                 # your jobs should write important outputs to here
+
+# Lab resources - always via LAB_HOME, NOT /global/scratch/fsa directly
+GENOMES_DIR=$LAB_HOME/genomes/fungal_genomes
+PROGRAMS_DIR=$LAB_HOME/programs
+DATABASES_DIR=$LAB_HOME/databases
+GENOME_PEP_SUBDIR=pep
+
+# ---- 3. Slurm --------------------------------------------------------
+SLURM_ACCOUNT=fc_lofgrenlab1
+SLURM_PARTITION=savio4_htc
+#  savio4_htc    default: charged per core, 224 nodes, ~4.6 GB RAM per core
+#  savio3_htc    per core, ~9.6 GB RAM per core - use for memory-heavy jobs
+#  savio3        whole nodes (32+ cores) - use for big OrthoFinder / IQ-TREE runs
+#  savio3_bigmem / savio3_xlmem use when you need a looooot of memory
+#  savio3_gpu / savio4_gpu use only if your script needs / can run GPU
+
+# ---- 4. PHYling ------------------------------------------------------
+PHYLING_DIR=$PROGRAMS_DIR/PHYling_unified
+HMM_FOLDER=$DATABASES_DIR/HMM      
+HMM=fungi_odb10                    # or AFTOL_70, JGI_1086
+OUT=$PROJECT
+PREFIX=$PROJECT
+PEPDIR=pep                         
+CDSDIR=cds
+INPEPEXT=aa.fasta
+INCDSEXT=cds.fasta
+ALLSEQNAME=allseq
+OUTPEPEXT=aa.fa
+OUTCDSEXT=cds.fa
+LISTFILE=pepfile.lst
+BESTHITEXT=best
+HMMSEARCH_CUTOFF=1e-30
+HMMSEARCH_OUTDIR=search
+ALN_OUTDIR=aln
+LANGUAGE=en
+JOBCPU=2                           # CPUs per hmmsearch job
+TOTALCPU=8                         # total CPUs; keep <= CPUs requested from Slurm
+QUEUEING=parallel
+EXTRARAXML=
+EXTRAIQTREE="-nt AUTO -m TESTMERGE -bb 1000 -alrt 1000"
+
+# ---- 5. Other tools --------------------------------------------------
+ORTHOFINDER_DIR=$PROGRAMS_DIR/OrthoFinder
+HMMER_DIR=$PROGRAMS_DIR/hmmer-3.3.2
+CLIPKIT_DIR=$PROGRAMS_DIR/clipkit_env   # run as $CLIPKIT_DIR/bin/clipkit
+ASTER_DIR=$PROGRAMS_DIR/ASTER   # wASTRAL v1.25.4.8 (commit ddc3dc6)
+# Add more as:  TOOLNAME_DIR=$PROGRAMS_DIR/<folder>

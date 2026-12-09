@@ -1,0 +1,16 @@
+# Only the files listed below are tracked. Everything else stays out by default.
+/*
+!/.gitignore
+!/README.md
+!/config.txt
+!/lists/
+!/results/
+!/pipeline/
+/pipeline/*
+!/pipeline/phylogenomics/
+
+# Never track these, even inside an allowed folder
+cookies
+jgi-query.config
+*.log
+.DS_Store
