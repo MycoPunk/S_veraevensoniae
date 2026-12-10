@@ -6,7 +6,7 @@
 # =====================================================================
 
 # ---- 1. Project ------------------------------------------------------
-PROJECT=S_veraevensoniana                  # short name, no spaces
+PROJECT=S_veraevensoniae                  # short name, no spaces
 SPECIES_LIST=lists/genomes.txt     # genome IDs, one per line (e.g. Suigr1); path inside PROJECT_DIR
 
 # ---- 2. Locations ----------------------------------------------------
