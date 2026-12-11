@@ -11,13 +11,13 @@ Scripts in `pipeline/phylogenomics/` were run in order from the project folder w
 `sbatch` on UC Berkeley's Savio cluster. Settings and paths come from `config.txt`, and the
 taxa come from `lists/genomes.txt` (36 genomes).
 
-| Step | Script | What it does |
-|---|---|---|
-| 01 | `Genome_Tree_01_phyling_align.sh` | Searches each predicted proteome for the boletales_odb12.2 BUSCO marker genes with Phyling (pyhmmer, BUSCO bitscore cutoffs), aligns each marker (hmmalign) and trims it with ClipKIT (gappy mode). |
-| 02 | `Genome_Tree_02_phykit_concatenate.sh` | Keeps markers present in at least 80% of taxa and concatenates the genes into a supermatrix plus a partition file with PhyKIT; also reports missing markers per taxon. |
-| 03 | `Genome_Tree_03_run_IQTree.sh` | Builds the partitioned maximum-likelihood species tree in IQ-TREE 3 (ModelFinder with partition merging; 1000 ultrafast bootstraps and 1000 SH-aLRT). |
-| 04 | `Genome_Tree_04_IQTree_gene_trees_with_UFBoot.sh` | Builds a separate maximum-likelihood tree for each gene in IQ-TREE 3 (best-fit model per gene; 1000 ultrafast bootstraps). |
-| 05 | `Genome_Tree_05_IQTree_concordance_factors_and_wASTRAL_species_tree.sh` | Measures gene and site concordance factors (gCF, likelihood-based sCF) on the step-03 tree in IQ-TREE 3, and infers a coalescent species tree from the step-04 gene trees with wASTRAL (ASTER). |
+| Step | Script |
+|---|---|
+| 01 | `Genome_Tree_01_phyling_align.sh`<br>Searches each predicted proteome for the boletales_odb12.2 BUSCO marker genes with Phyling (pyhmmer, BUSCO bitscore cutoffs), aligns each marker (hmmalign) and trims it with ClipKIT (gappy mode). |
+| 02 | `Genome_Tree_02_phykit_concatenate.sh`<br>Keeps markers present in at least 80% of taxa and concatenates the 3,808 genes into a supermatrix plus a partition file with PhyKIT; also reports missing markers per taxon. |
+| 03 | `Genome_Tree_03_run_IQTree.sh`<br>Builds the partitioned maximum-likelihood species tree in IQ-TREE 3 (ModelFinder with partition merging; 1000 ultrafast bootstraps and 1000 SH-aLRT). |
+| 04 | `Genome_Tree_04_IQTree_gene_trees_with_UFBoot.sh`<br>Builds a separate maximum-likelihood tree for each of the 3,808 genes in IQ-TREE 3 (best-fit model per gene; 1000 ultrafast bootstraps). |
+| 05 | `Genome_Tree_05_IQTree_concordance_factors_and_wASTRAL_species_tree.sh`<br>Measures gene and site concordance factors (gCF, likelihood-based sCF) on the step-03 tree in IQ-TREE 3, and infers a coalescent species tree from the step-04 gene trees with wASTRAL (ASTER). |
 
 Steps 03 and 04 can run concurrently. Step 05 needs both to have finished.
 
