@@ -5,16 +5,17 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
-#SBATCH --time=24:00:00
+#SBATCH --time=72:00:00             # Savio max; if it times out, just resubmit - finished parts are skipped/resumed
 #SBATCH --output=logs/Genome_Tree_05_concordance_wastral.%j.log
-# Submit from the project folder after Genome_Tree_03 AND Genome_Tree_04 finish:  sbatch pipeline/phylogenomics/Genome_Tree_05_IQTree_concordance_factors_and_wASTRAL_species_tree.sh
+# Submit from the project folder after both Genome_Tree_03 and Genome_Tree_04 finish
 ##SBATCH --mail-user=YOUR_EMAIL@berkeley.edu   # to get emails: put your address here and delete one "#"
 ##SBATCH --mail-type=END,FAIL
-#
-# 1) IQ-TREE 3: gene concordance (gCF) and likelihood-based site concordance (sCFL)
-#    on the Genome_Tree_03 tree - % of genes / sites that support each branch.
-# 2) wASTRAL (ASTER): coalescent species tree from the Genome_Tree_04 gene trees,
-#    weighted by their bootstrap support - a cross-check of the concatenated tree.
+
+# (1: Gene concordance factors (gCF) and likelihood-based site concordance factors (sCFL, 100 quartets)
+#     on the step-03 ML species tree, using the step-04 gene trees and the step-03 partition scheme.
+# (2: Coalescent species tree from the step-04 gene trees with weighted ASTRAL (hybrid weighting by
+#     branch support and length; -S = support values on a 0-100 scale, as IQ-TREE writes UFBoot).
+# Works in WORK_DIR/concordance; trees and tables are copied to RESULTS_DIR, logs to logs/.
 
 set -eo pipefail
 cd "$SLURM_SUBMIT_DIR"
@@ -22,45 +23,61 @@ cd "$SLURM_SUBMIT_DIR"
 source config.txt
 
 module load iqtree/3.0.0
-WASTRAL="${ASTER_DIR:-$PROGRAMS_DIR/ASTER}/bin/wastral"
+echo "iqtree: $(which iqtree3)"
+iqtree3 --version | head -n 1 || true
+WASTRAL="$ASTER_DIR/bin/wastral"
 [ -x "$WASTRAL" ] || { echo "ERROR: wastral not found at $WASTRAL"; exit 1; }
-echo "iqtree:  $(which iqtree3)"
-echo "wastral: $WASTRAL ($("$WASTRAL" -h 2>&1 | grep -m1 Version))"
+echo "wastral: $("$WASTRAL" -h 2>&1 | grep -m1 '^Version' || true)"
 
-cd "$WORK_DIR"
-COUNT=$(wc -l < "$LISTFILE")
-BASE="$PREFIX.${COUNT}_taxa.$HMM.aa"
-TREE="$BASE.treefile"              # from Genome_Tree_03
-ALN="$BASE.fasaln"                 # from Genome_Tree_02
-SCHEME="$BASE.best_scheme.nex"     # partitions + models chosen in Genome_Tree_03
-LOCI="$PREFIX.loci.treefile"       # from Genome_Tree_04
-CONC="$PREFIX.concordance"
-SEED=666
-
-for f in "$TREE" "$ALN" "$SCHEME" "$LOCI"; do
-  [ -s "$f" ] || { echo "ERROR: $f not found in $WORK_DIR - did Genome_Tree_03 and _04 finish?"; exit 1; }
+# ---- Inputs from steps 02-04 (same NAME as those steps) ----
+NTAXA=$(tr -d '\r' < "$SPECIES_LIST" | awk 'NF' | wc -l)
+OCC=$(awk -v f="$MIN_OCCUPANCY" 'BEGIN{print f*100}')
+NAME="$PROJECT.${NTAXA}_taxa.$MARKERSET.occ$OCC"
+TREE="$WORK_DIR/iqtree_species_tree/$NAME.treefile"
+SCHEME="$WORK_DIR/iqtree_species_tree/$NAME.best_scheme.nex"
+ALN="$WORK_DIR/concat/$NAME.fa"
+MARKERS="$WORK_DIR/concat/$NAME.markers.txt"
+LOCI="$WORK_DIR/gene_trees/$NAME.gene_trees.treefile"
+for f in "$TREE" "$SCHEME" "$ALN" "$MARKERS" "$LOCI"; do
+  [ -s "$f" ] || { echo "ERROR: $f not found - did Genome_Tree_03 and 04 both finish?"; exit 1; }
 done
 
-# Every taxon in the gene trees must also be in the species tree
-taxa() { grep -oE '[(,][A-Za-z][A-Za-z0-9_.-]*' "$1" | tr -d '(,' | sort -u; }
-EXTRA=$(comm -13 <(taxa "$TREE") <(taxa "$LOCI"))
-[ -z "$EXTRA" ] || { echo "ERROR: names in gene trees but not in species tree:"; echo "$EXTRA"; exit 1; }
-echo "Taxon names match ($(taxa "$TREE" | wc -l) taxa)"
+# ---- Checks: one gene tree per marker; species tree tips match the genome list ----
+NLOCI=$(grep -c . "$LOCI"); NMARK=$(grep -c . "$MARKERS")
+echo "Gene trees: $NLOCI (markers: $NMARK)"
+[ "$NLOCI" -eq "$NMARK" ] || { echo "ERROR: gene tree count does not match marker count"; exit 1; }
+tr -d '\r' < "$SLURM_SUBMIT_DIR/$SPECIES_LIST" | awk 'NF{print $1}' | sort -u > "$WORK_DIR/taxa_in_list.txt"
+grep -oE '[(,][^(),:;]+' "$TREE" | sed 's/^[(,]//' | sort -u > "$WORK_DIR/taxa_in_species_tree.txt"
+if ! diff -q "$WORK_DIR/taxa_in_list.txt" "$WORK_DIR/taxa_in_species_tree.txt" > /dev/null; then
+  echo "ERROR: species tree tips do not match $SPECIES_LIST (< list only, > tree only):"
+  diff "$WORK_DIR/taxa_in_list.txt" "$WORK_DIR/taxa_in_species_tree.txt" || true
+  exit 1
+fi
+echo "Species tree tips OK: $NTAXA"
 
-# ---- 1. Concordance factors (models fixed from Genome_Tree_03, no re-testing) ----
-iqtree3 -te "$TREE" -s "$ALN" -p "$SCHEME" \
-        --gcf "$LOCI" --scfl 100 \
-        -T AUTO --threads-max "$SLURM_CPUS_PER_TASK" \
-        --seed "$SEED" --prefix "$CONC"
+OUT="$WORK_DIR/concordance"
+mkdir -p "$OUT"; cd "$OUT"
+SEED=666   # set seed so that the run can be reproduced
+CONC="$NAME.concordance"
 
-# ---- 2. wASTRAL species tree ----
-# -S: support values are bootstraps (0-100); --mode 1 (default) weights by support + branch length
-# -u 2: detailed branch annotation (local posterior + quartet support q1/q2/q3)
+# ---- (1) gCF + sCFL on the ML species tree ----
+if [ -s "$CONC.cf.tree" ]; then
+  echo "Concordance factors already done ($CONC.cf.tree) - skipping"
+else
+  iqtree3 -te "$TREE" -s "$ALN" -p "$SCHEME" --gcf "$LOCI" --scfl 100 \
+          -T AUTO --threads-max "$SLURM_CPUS_PER_TASK" \
+          --seed "$SEED" --prefix "$CONC"
+fi
+
+# ---- (2) weighted ASTRAL species tree ----
 "$WASTRAL" -S -u 2 --seed "$SEED" -t "$SLURM_CPUS_PER_TASK" \
-           -i "$LOCI" -o "$PREFIX.wastral.tre" 2> "$PREFIX.wastral.log"
+           -o "$NAME.wastral.tre" "$LOCI" 2> "$NAME.wastral.log"
+[ -s "$NAME.wastral.tre" ] || { echo "ERROR: wASTRAL produced no tree - see $OUT/$NAME.wastral.log"; tail -n 20 "$NAME.wastral.log"; exit 1; }
 
-# ---- Copy key outputs to the project ----
+# ---- Copy outputs ----
 mkdir -p "$RESULTS_DIR" "$PROJECT_DIR/logs"
-cp -v "$CONC".cf.* "$PREFIX.wastral.tre" "$RESULTS_DIR/"
-cp -v "$CONC.log" "$PREFIX.wastral.log" "$PROJECT_DIR/logs/"
-echo "Done: concordance tree $CONC.cf.tree, species tree $PREFIX.wastral.tre"
+for f in "$CONC".cf.*; do [ -e "$f" ] && cp -v "$f" "$RESULTS_DIR/"; done
+cp -v "$NAME.wastral.tre" "$RESULTS_DIR/"
+cp -v "$CONC.log" "$NAME.wastral.log" "$PROJECT_DIR/logs/"
+echo "=== Done. In $RESULTS_DIR: ==="
+for f in "$RESULTS_DIR/$NAME".concordance.cf.* "$RESULTS_DIR/$NAME.wastral.tre"; do echo "$(du -h "$f" | cut -f1)  $(basename "$f")"; done

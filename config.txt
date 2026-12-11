@@ -30,30 +30,25 @@ SLURM_PARTITION=savio4_htc
 #  savio3_bigmem / savio3_xlmem use when you need a looooot of memory
 #  savio3_gpu / savio4_gpu use only if your script needs / can run GPU
 
-# ---- 4. PHYling ------------------------------------------------------
-PHYLING_DIR=$PROGRAMS_DIR/PHYling_unified
-HMM_FOLDER=$DATABASES_DIR/HMM      
-HMM=fungi_odb10                    # or AFTOL_70, JGI_1086
-OUT=$PROJECT
-PREFIX=$PROJECT
-PEPDIR=pep                         
-CDSDIR=cds
-INPEPEXT=aa.fasta
-INCDSEXT=cds.fasta
-ALLSEQNAME=allseq
-OUTPEPEXT=aa.fa
-OUTCDSEXT=cds.fa
-LISTFILE=pepfile.lst
-BESTHITEXT=best
-HMMSEARCH_CUTOFF=1e-30
-HMMSEARCH_OUTDIR=search
-ALN_OUTDIR=aln
-LANGUAGE=en
-JOBCPU=2                           # CPUs per hmmsearch job
-TOTALCPU=8                         # total CPUs; keep <= CPUs requested from Slurm
-QUEUEING=parallel
-EXTRARAXML=
-EXTRAIQTREE="-nt AUTO -m TESTMERGE -bb 1000 -alrt 1000"
+# ---- 4. Phyling v2 ---------------------------------------------------
+PHYLING_ENV=$PROGRAMS_DIR/phyling_env   # conda env, phyling 2.5.0 (Bioconda); exact spec: $PROGRAMS_DIR/phyling_env.yml
+HMM_DIR=$DATABASES_DIR/HMM              # the folder where the BUSCO marker sets live
+MARKERSET=boletales_odb12.2             # MARKERSET = which BUSCO marker set Phyling searches the genomes for. Each set is a collection
+
+# Marker sets are the single-copy genes across one group of organisms. The set dictates
+# which genes end up in the alignments and in the tree.
+#     boletales_odb12.2        3,959 markers  - Boletales 
+#     agaricales_odb12.2       3,186 markers  - Agaricales 
+#     agaricomycetes_odb12.2   2,819 markers  - all Agaricomycetes 
+#     fungi_odb12.2                           - all fungi
+#     fungi_odb10, JGI_1086, AFTOL_70         - these are older marker sets, that we keep for posterity!
+#   Choosing a set:
+#     - ALL taxa in SPECIES_LIST, including the outgroup, must belong to the set's group.
+#     - The narrowest set that fits gives the most markers and the most resolution at shallow nodes.
+
+GENOME_PEP_EXT=aa.fasta                 # proteome = $GENOMES_DIR/<ID>/$GENOME_PEP_SUBDIR/<ID>.$GENOME_PEP_EXT
+ALIGN_OUTDIR=align                      # Phyling per-marker alignments, inside WORK_DIR
+MIN_OCCUPANCY=0.8                       # for step 02 of hte genome tree pipeline, this keeps markers found in >= this fraction of taxa
 
 # ---- 5. Other tools --------------------------------------------------
 ORTHOFINDER_DIR=$PROGRAMS_DIR/OrthoFinder
