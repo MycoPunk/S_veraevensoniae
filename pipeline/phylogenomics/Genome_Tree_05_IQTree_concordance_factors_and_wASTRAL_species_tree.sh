@@ -11,10 +11,12 @@
 ##SBATCH --mail-user=YOUR_EMAIL@berkeley.edu   # to get emails: put your address here and delete one "#"
 ##SBATCH --mail-type=END,FAIL
 
-# (1: Gene concordance factors (gCF) and likelihood-based site concordance factors (sCFL, 100 quartets)
-#     on the step-03 ML species tree, using the step-04 gene trees and the step-03 partition scheme.
-# (2: Coalescent species tree from the step-04 gene trees with weighted ASTRAL (hybrid weighting by
-#     branch support and length; -S = support values on a 0-100 scale, as IQ-TREE writes UFBoot).
+# (1a: Gene concordance factors (gCF) on the step-03 ML species tree, from the step-04 gene trees.
+# (1b: Likelihood-based site concordance factors (sCFL, 100 quartets) on the same tree, using the
+#      step-03 alignment and partition scheme. IQ-TREE 3 will not compute --gcf and --scfl in one run,
+#      so they are separate runs with separate output prefixes (.gcf / .scfl).
+# (2:  Coalescent species tree from the step-04 gene trees with weighted ASTRAL (hybrid weighting by
+#      branch support and length; -S = support values on a 0-100 scale, as IQ-TREE writes UFBoot).
 # Works in WORK_DIR/concordance; trees and tables are copied to RESULTS_DIR, logs to logs/.
 
 set -eo pipefail
@@ -61,12 +63,35 @@ SEED=666   # set seed so that the run can be reproduced
 CONC="$NAME.concordance"
 
 # ---- (1) gCF + sCFL on the ML species tree ----
-if [ -s "$CONC.cf.tree" ]; then
-  echo "Concordance factors already done ($CONC.cf.tree) - skipping"
+# v1 (failed, job 43026030): IQ-TREE 3.0.0 refuses --gcf and --scfl in one run
+#   ("Do not specify --scf or --gcf with --scfl"), so they are now run separately below.
+# if [ -s "$CONC.cf.tree" ]; then
+#   echo "Concordance factors already done ($CONC.cf.tree) - skipping"
+# else
+#   iqtree3 -te "$TREE" -s "$ALN" -p "$SCHEME" --gcf "$LOCI" --scfl 100 \
+#           -T AUTO --threads-max "$SLURM_CPUS_PER_TASK" \
+#           --seed "$SEED" --prefix "$CONC"
+# fi
+
+# (1a) gene concordance factors: gene trees vs ML tree (no alignment needed)
+if [ -s "$CONC.gcf.cf.tree" ]; then
+  echo "gCF already done ($CONC.gcf.cf.tree) - skipping"
 else
-  iqtree3 -te "$TREE" -s "$ALN" -p "$SCHEME" --gcf "$LOCI" --scfl 100 \
+  echo "gCF start: $(date)"
+  iqtree3 -t "$TREE" --gcf "$LOCI" \
+          -T "$SLURM_CPUS_PER_TASK" --seed "$SEED" --prefix "$CONC.gcf"
+  echo "gCF end: $(date)"
+fi
+
+# (1b) likelihood-based site concordance factors on the same tree, with the step-03 partition scheme
+if [ -s "$CONC.scfl.cf.tree" ]; then
+  echo "sCFL already done ($CONC.scfl.cf.tree) - skipping"
+else
+  echo "sCFL start: $(date)"
+  iqtree3 -te "$TREE" -s "$ALN" -p "$SCHEME" --scfl 100 \
           -T AUTO --threads-max "$SLURM_CPUS_PER_TASK" \
-          --seed "$SEED" --prefix "$CONC"
+          --seed "$SEED" --prefix "$CONC.scfl"
+  echo "sCFL end: $(date)"
 fi
 
 # ---- (2) weighted ASTRAL species tree ----
@@ -76,8 +101,8 @@ fi
 
 # ---- Copy outputs ----
 mkdir -p "$RESULTS_DIR" "$PROJECT_DIR/logs"
-for f in "$CONC".cf.*; do [ -e "$f" ] && cp -v "$f" "$RESULTS_DIR/"; done
+for f in "$CONC".gcf.cf.* "$CONC".scfl.cf.*; do [ -e "$f" ] && cp -v "$f" "$RESULTS_DIR/"; done
 cp -v "$NAME.wastral.tre" "$RESULTS_DIR/"
-cp -v "$CONC.log" "$NAME.wastral.log" "$PROJECT_DIR/logs/"
+cp -v "$CONC.gcf.log" "$CONC.scfl.log" "$NAME.wastral.log" "$PROJECT_DIR/logs/"
 echo "=== Done. In $RESULTS_DIR: ==="
-for f in "$RESULTS_DIR/$NAME".concordance.cf.* "$RESULTS_DIR/$NAME.wastral.tre"; do echo "$(du -h "$f" | cut -f1)  $(basename "$f")"; done
+for f in "$RESULTS_DIR/$NAME".concordance.*.cf.* "$RESULTS_DIR/$NAME.wastral.tre"; do echo "$(du -h "$f" | cut -f1)  $(basename "$f")"; done
