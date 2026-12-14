@@ -8,6 +8,14 @@
 !/pipeline/
 /pipeline/*
 !/pipeline/phylogenomics/
+# scripts/ stays out except the R scripts listed here (template helpers not used in this project)
+!/scripts/
+/scripts/*
+!/scripts/ASR.R
+# data/ stays out except the small input tables listed here
+!/data/
+/data/*
+!/data/Suillus_trait_states_IQ_36taxa.csv
 
 # Never track these, even inside an allowed folder
 cookies
